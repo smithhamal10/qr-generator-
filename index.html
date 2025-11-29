@@ -30,6 +30,15 @@
             width: 100%;
         }
 
+        .login-container {
+            text-align: center;
+        }
+
+        .lock-icon {
+            font-size: 60px;
+            margin-bottom: 20px;
+        }
+
         h1 {
             text-align: center;
             color: #333;
@@ -155,14 +164,32 @@
             font-weight: 600;
             cursor: pointer;
             transition: background 0.3s;
+            margin-right: 10px;
         }
 
         .btn-download:hover {
             background: #45a049;
         }
 
+        .btn-logout {
+            padding: 12px 30px;
+            background: #f44336;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .btn-logout:hover {
+            background: #da190b;
+        }
+
         .input-preview {
             margin-top: 10px;
+            margin-bottom: 20px;
             padding: 10px;
             background: #f5f5f5;
             border-radius: 8px;
@@ -172,10 +199,52 @@
             text-align: center;
             word-break: break-all;
         }
+
+        .error {
+            color: #f44336;
+            font-size: 14px;
+            margin-top: 10px;
+            text-align: center;
+            display: none;
+        }
+
+        .error.show {
+            display: block;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .button-group {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
     </style>
 </head>
 <body>
-    <div class="container">
+    <!-- Login Screen -->
+    <div class="container" id="loginScreen">
+        <div class="login-container">
+            <div class="lock-icon">🔒</div>
+            <h1>Access Required</h1>
+            <p class="subtitle">Enter password to continue</p>
+            
+            <div class="input-group">
+                <label for="passwordInput">Password</label>
+                <input type="password" id="passwordInput" placeholder="Enter password" autocomplete="off">
+                <p class="error" id="errorMsg">❌ Incorrect password. Please try again.</p>
+            </div>
+
+            <button class="btn-generate" onclick="checkPassword()">🔓 Login</button>
+        </div>
+    </div>
+
+    <!-- QR Generator Screen -->
+    <div class="container hidden" id="qrScreen">
         <h1>🔲 QR Code Generator</h1>
         <p class="subtitle">Enter any text or number to generate a QR code</p>
 
@@ -199,11 +268,25 @@
                 <div id="qrcode"></div>
             </div>
             <div class="input-preview" id="preview"></div>
-            <button class="btn-download" onclick="downloadQR()">📥 Download QR Code</button>
+            <div class="button-group">
+                <button class="btn-download" onclick="downloadQR()">📥 Download</button>
+                <button class="btn-logout" onclick="logout()">🚪 Logout</button>
+            </div>
         </div>
     </div>
 
     <script>
+        // ==========================================
+        // PASSWORD CONFIGURATION
+        // Change this to your desired password
+        // ==========================================
+        const CORRECT_PASSWORD = 'qr2024';
+
+        // DOM Elements
+        const loginScreen = document.getElementById('loginScreen');
+        const qrScreen = document.getElementById('qrScreen');
+        const passwordInput = document.getElementById('passwordInput');
+        const errorMsg = document.getElementById('errorMsg');
         const qrTextInput = document.getElementById('qrText');
         const qrSizeInput = document.getElementById('qrSize');
         const sizeValue = document.getElementById('sizeValue');
@@ -212,17 +295,73 @@
         const qrCodeDiv = document.getElementById('qrcode');
         const preview = document.getElementById('preview');
 
+        // Check if user is already logged in when page loads
+        window.addEventListener('load', function() {
+            if (sessionStorage.getItem('authenticated') === 'true') {
+                showQRScreen();
+            }
+        });
+
+        // Allow Enter key to submit password
+        passwordInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                checkPassword();
+            }
+        });
+
+        // Password Authentication
+        function checkPassword() {
+            const enteredPassword = passwordInput.value;
+            
+            if (enteredPassword === CORRECT_PASSWORD) {
+                sessionStorage.setItem('authenticated', 'true');
+                showQRScreen();
+                errorMsg.classList.remove('show');
+                passwordInput.value = '';
+            } else {
+                errorMsg.classList.add('show');
+                passwordInput.value = '';
+                passwordInput.focus();
+                
+                // Shake animation for error
+                loginScreen.style.animation = 'shake 0.5s';
+                setTimeout(() => {
+                    loginScreen.style.animation = '';
+                }, 500);
+            }
+        }
+
+        // Show QR Generator Screen
+        function showQRScreen() {
+            loginScreen.classList.add('hidden');
+            qrScreen.classList.remove('hidden');
+            generateQR();
+        }
+
+        // Logout Function
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                sessionStorage.removeItem('authenticated');
+                qrScreen.classList.add('hidden');
+                loginScreen.classList.remove('hidden');
+                passwordInput.value = '';
+                errorMsg.classList.remove('show');
+                qrContainer.classList.remove('show');
+            }
+        }
+
         // Update size display
         qrSizeInput.addEventListener('input', function() {
             sizeValue.textContent = this.value;
             sizeValue2.textContent = this.value;
         });
 
+        // Generate QR Code
         function generateQR() {
             const text = qrTextInput.value.trim();
             
             if (!text) {
-                alert('Please enter some text or number!');
+                alert('⚠️ Please enter some text or number!');
                 return;
             }
 
@@ -231,28 +370,50 @@
             // Clear previous QR code
             qrCodeDiv.innerHTML = '';
             
+            // Show loading message
+            qrCodeDiv.innerHTML = '<p style="padding: 50px; color: #667eea;">Generating QR Code...</p>';
+            
             // Generate QR code using API
             const qrImg = document.createElement('img');
             qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(text)}`;
             qrImg.alt = 'QR Code';
             
-            qrCodeDiv.appendChild(qrImg);
-            preview.textContent = text;
-            qrContainer.classList.add('show');
+            qrImg.onload = function() {
+                qrCodeDiv.innerHTML = '';
+                qrCodeDiv.appendChild(qrImg);
+                preview.textContent = text;
+                qrContainer.classList.add('show');
+            };
+            
+            qrImg.onerror = function() {
+                qrCodeDiv.innerHTML = '<p style="padding: 20px; color: #f44336;">❌ Failed to generate QR Code. Check your internet connection.</p>';
+            };
         }
 
+        // Download QR Code
         function downloadQR() {
             const qrImg = qrCodeDiv.querySelector('img');
-            if (!qrImg) return;
+            if (!qrImg) {
+                alert('⚠️ Please generate a QR code first!');
+                return;
+            }
             
             const link = document.createElement('a');
             link.href = qrImg.src;
-            link.download = 'qr-code.png';
+            link.download = `qr-code-${Date.now()}.png`;
             link.click();
         }
 
-        // Generate QR code on page load with default value
-        window.addEventListener('load', generateQR);
+        // Add shake animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes shake {
+                0%, 100% { transform: translateX(0); }
+                25% { transform: translateX(-10px); }
+                75% { transform: translateX(10px); }
+            }
+        `;
+        document.head.appendChild(style);
     </script>
 </body>
 </html>
